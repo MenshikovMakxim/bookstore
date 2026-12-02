@@ -324,6 +324,28 @@ return [
             'all_read' => 'All notifications marked as read.',
         ],
     ],
+    'cryptids' => [
+        'title' => 'Mythical Creatures Registry',
+        'intro' => 'An independent cryptid registry module: add a creature and browse the latest records from the database.',
+        'form_title' => 'Add a cryptid',
+        'name' => 'Name',
+        'location' => 'Location',
+        'danger_level' => 'Danger level',
+        'danger_hint' => 'From 1 (safe) to 10 (lethal).',
+        'credibility_score' => 'Credibility',
+        'submit' => 'Add to the registry',
+        'created_title' => 'Just created record',
+        'recent_title' => 'Latest 10 records',
+        'empty' => 'The registry is empty.',
+        'duplicate' => 'A cryptid with this name is already registered in this location.',
+        'back_home' => 'Back home',
+        'fields' => [
+            'created_at' => 'Created',
+        ],
+        'flash' => [
+            'created' => 'The cryptid was added to the registry.',
+        ],
+    ],
     'errors' => [
         'not_found' => [
             'title' => 'Page not found',

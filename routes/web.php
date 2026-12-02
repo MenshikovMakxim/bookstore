@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin;
 use App\Http\Controllers\Auth;
 use App\Http\Controllers\AuthorController;
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\CryptidController;
 use App\Http\Controllers\GenreController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Lab\LabCollectionsController;
@@ -46,6 +47,9 @@ Route::get('/genres', [GenreController::class, 'index'])->name('genres.index');
 Route::get('/genres/{genre:slug}', [GenreController::class, 'show'])->name('genres.show');
 // Tag page reuses the catalog view, pre-filtered by the tag.
 Route::get('/tags/{tag:slug}', [TagController::class, 'show'])->name('tags.show');
+
+// Independent cryptid registry module.
+Route::resource('cryptids', CryptidController::class)->only(['index', 'store']);
 
 // View route (no controller); the page uses the legacy @extends layout for comparison.
 Route::view('/about', 'about')->name('about');
