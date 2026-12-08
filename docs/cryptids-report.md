@@ -6,13 +6,13 @@
 останні 10 записів із бази даних. Модуль не змінює логіку книжкового складу: він має власну
 таблицю, модель, маршрути, валідацію, сервіс, контролер і Blade-сторінку.
 
-Сторінка: **`/cryptids`**
+Сторінка: **`/`** (корінь проєкту). Старий URL `/cryptids` перенаправляє на `/`.
 
 ---
 
 ## Архітектура: як запит проходить через модуль
 
-### GET `/cryptids` — перегляд реєстру
+### GET `/` — перегляд реєстру
 
 ```text
 Браузер
@@ -37,7 +37,7 @@
        -> розрахунок credibility_score
        -> Cryptid::create()
        -> INSERT INTO cryptids
-  -> redirect на /cryptids
+  -> redirect на /
        -> flash-повідомлення status
        -> flash-дані створеного запису created_cryptid
   -> CryptidController@index показує сторінку вже з новим записом
@@ -60,13 +60,17 @@
 | Призначення | Файл |
 |---|---|
 | Міграція таблиці | `database/migrations/2026_12_02_100000_create_cryptids_table.php` |
+| Міграція зображень | `database/migrations/2026_12_02_100100_add_image_path_to_cryptids_table.php` |
 | Модель | `app/Models/Cryptid.php` |
 | Маршрут | `routes/web.php` |
-| Form Request | `app/Http/Requests/StoreCryptidRequest.php` |
+| Form Request (створення) | `app/Http/Requests/StoreCryptidRequest.php` |
+| Form Request (оновлення) | `app/Http/Requests/UpdateCryptidRequest.php` |
 | Бізнес-валідатор | `app/Validators/CryptidValidator.php` |
 | Сервіс | `app/Services/CryptidService.php` |
 | Контролер | `app/Http/Controllers/CryptidController.php` |
-| Blade-сторінка | `resources/views/cryptids/index.blade.php` |
+| Blade-сторінка списку | `resources/views/cryptids/index.blade.php` |
+| Blade-сторінка редагування | `resources/views/cryptids/edit.blade.php` |
+| Спільна форма | `resources/views/cryptids/_form.blade.php` |
 | Переклади | `lang/uk/ui.php`, `lang/en/ui.php` (ключі `ui.cryptids`) |
 
 ---
@@ -82,6 +86,7 @@
 | `id` | bigint, primary key | Ідентифікатор запису |
 | `name` | string | Назва криптида |
 | `location` | string | Локація, де його зустрічали |
+| `image_path` | string, nullable | Шлях до зображення на диску `public` |
 | `danger_level` | unsigned tiny integer | Рівень небезпеки від 1 до 10 |
 | `credibility_score` | integer | Розрахований рівень достовірності |
 | `created_at`, `updated_at` | timestamps | Дати створення й оновлення |
@@ -109,7 +114,7 @@ $table->unique(['name', 'location']);
 Файл: `app/Models/Cryptid.php`
 
 ```php
-#[Fillable(['name', 'location', 'danger_level', 'credibility_score'])]
+#[Fillable(['name', 'location', 'image_path', 'danger_level', 'credibility_score'])]
 class Cryptid extends Model
 {
     protected function casts(): array
@@ -138,22 +143,31 @@ class Cryptid extends Model
 Файл: `routes/web.php`
 
 ```php
-Route::resource('cryptids', CryptidController::class)->only(['index', 'store']);
+Route::get('/', [CryptidController::class, 'index'])->name('cryptids.index');
+Route::resource('cryptids', CryptidController::class)->only(['store', 'edit', 'update', 'destroy']);
+Route::get('/cryptids', fn () => redirect('/'));
 ```
 
-`Route::resource` — це скорочення для набору REST-маршрутів. `->only(['index', 'store'])`
-залишає лише два:
+`Route::resource` — це скорочення для набору REST-маршрутів. Разом із кореневим
+маршрутом модуль має повний CRUD:
 
 | HTTP-метод | URL | Назва маршруту | Дія контролера |
 |---|---|---|---|
-| GET | `/cryptids` | `cryptids.index` | `CryptidController@index` |
+| GET | `/` | `cryptids.index` | `CryptidController@index` |
 | POST | `/cryptids` | `cryptids.store` | `CryptidController@store` |
+| GET | `/cryptids/{cryptid}/edit` | `cryptids.edit` | `CryptidController@edit` |
+| PUT/PATCH | `/cryptids/{cryptid}` | `cryptids.update` | `CryptidController@update` |
+| DELETE | `/cryptids/{cryptid}` | `cryptids.destroy` | `CryptidController@destroy` |
+| GET | `/cryptids` | — | redirect на `/` |
+
+Книжкова головна сторінка проєкту залишилася доступною за `/home` (назва маршруту
+залишилася `home`, тому існуючі посилання й тести працюють без змін).
 
 Навіщо маршрут:
 
 - пов’язує URL з методом контролера;
 - дає змогу генерувати URL через `route('cryptids.index')` і `route('cryptids.store')`,
-  не хардкодячи `/cryptids` у Blade;
+  не хардкодячи `/` у Blade;
 - автоматично застосовує web-middleware, зокрема сесії та CSRF-захист.
 
 `GET` використовується для показу сторінки, `POST` — для зміни даних. Тому форма має
@@ -223,12 +237,18 @@ $validator = Validator::make($data, [
     'danger_level' => ['required', 'integer', 'between:1,10'],
 ]);
 
-$validator->after(function ($validator) use ($data): void {
+$validator->after(function ($validator) use ($data, $ignore): void {
     if ($validator->errors()->hasAny(['name', 'location'])) {
         return;
     }
 
-    $duplicate = Cryptid::query()
+    $query = Cryptid::query();
+
+    if ($ignore !== null) {
+        $query->whereKeyNot($ignore->getKey());
+    }
+
+    $duplicate = $query
         ->whereRaw('lower(name) = ?', [mb_strtolower(trim((string) $data['name']))])
         ->whereRaw('lower(location) = ?', [mb_strtolower(trim((string) $data['location']))])
         ->exists();
@@ -248,8 +268,9 @@ return $validator->validate();
 3. Якщо `name` або `location` уже не пройшли базову перевірку, запит до БД не робиться.
 4. `lower(name)` і `lower(location)` роблять пошук дубліката нечутливим до регістру.
 5. `trim()` прибирає пробіли по краях перед порівнянням.
-6. Якщо дублікат знайдено, помилка додається до поля `name`.
-7. `validate()` повертає перевірені дані або кидає `ValidationException`.
+6. Під час редагування `$ignore` виключає сам запис із пошуку дублікатів.
+7. Якщо дублікат знайдено, помилка додається до поля `name`.
+8. `validate()` повертає перевірені дані або кидає `ValidationException`.
 
 Повідомлення береться з локалізації: `__('ui.cryptids.duplicate')`.
 
@@ -277,6 +298,22 @@ public function create(array $data): Cryptid
     $validated['credibility_score'] = $this->credibilityScore($validated);
 
     return Cryptid::create($validated);
+}
+
+public function update(Cryptid $cryptid, array $data): Cryptid
+{
+    $validated = $this->validator->validate($data, $cryptid);
+
+    $validated['credibility_score'] = $this->credibilityScore($validated);
+
+    $cryptid->update($validated);
+
+    return $cryptid;
+}
+
+public function delete(Cryptid $cryptid): void
+{
+    $cryptid->delete();
 }
 
 public function recent(int $limit = 10): Collection
@@ -333,6 +370,29 @@ public function store(StoreCryptidRequest $request): RedirectResponse
         ->with('created_cryptid', $cryptid->toArray())
         ->with('status', __('ui.cryptids.flash.created'));
 }
+
+public function edit(Cryptid $cryptid): View
+{
+    return view('cryptids.edit', ['cryptid' => $cryptid]);
+}
+
+public function update(UpdateCryptidRequest $request, Cryptid $cryptid): RedirectResponse
+{
+    $this->service->update($cryptid, $request->validated());
+
+    return redirect()
+        ->route('cryptids.index')
+        ->with('status', __('ui.cryptids.flash.updated'));
+}
+
+public function destroy(Cryptid $cryptid): RedirectResponse
+{
+    $this->service->delete($cryptid);
+
+    return redirect()
+        ->route('cryptids.index')
+        ->with('status', __('ui.cryptids.flash.deleted'));
+}
 ```
 
 ### `index()`
@@ -368,10 +428,44 @@ redirect і зникає після оновлення сторінки.
 Це не змінює Vite-збірку проєкту: модуль не залежить від `resources/css/app.css` чи
 `resources/js/app.js`.
 
+### Зображення та storage
+
+Зображення зберігаються на диску `public` у `storage/app/public/cryptids/`, а в БД
+записується лише відносний шлях (`cryptids/bigfoot.jpg`). Щоб файли були доступні з
+браузера, створено символічне посилання:
+
+```bash
+./vendor/bin/sail artisan storage:link
+```
+
+URL зображення формує модель:
+
+```php
+public function imageUrl(): ?string
+{
+    return $this->image_path
+        ? Storage::disk('public')->url($this->image_path)
+        : null;
+}
+```
+
+Тобто Blade не збирає шлях вручну: він викликає `$cryptid->imageUrl()`, який через
+`Storage` повертає публічний URL виду `/storage/cryptids/bigfoot.jpg`.
+
+Зображення можна завантажити з форми:
+
+- форма має `enctype="multipart/form-data"` і поле `image` типу `file`;
+- `StoreCryptidRequest` / `UpdateCryptidRequest` перевіряють файл правилами
+  `nullable|image|mimes:jpg,jpeg,png,webp|max:4096`;
+- `CryptidService` витягує `UploadedFile`, зберігає його через
+  `$file->store('cryptids', 'public')` і записує шлях у `image_path`;
+- під час редагування новий файл замінює старий, а старий видаляється з диска;
+- під час видалення криптида його файл також видаляється через `Storage::disk('public')->delete()`.
+
 На сторінці є три блоки:
 
 1. **Форма додавання**
-   - поля `name`, `location`, `danger_level`;
+   - поля `name`, `location`, `danger_level` і `image` (файл);
    - `@csrf` для захисту від CSRF;
    - `old()` для збереження введених значень після помилки;
    - вивід усіх помилок валідації.
@@ -382,6 +476,7 @@ redirect і зникає після оновлення сторінки.
 
 3. **Список останніх 10 записів**
    - дані з `CryptidService::recent()`;
+   - мініатюра зображення з `storage/app/public/cryptids` через `$cryptid->imageUrl()`;
    - рівень небезпеки підсвічується кольором:
      - зелений — 1–3;
      - жовтий — 4–7;
@@ -478,7 +573,7 @@ credibility_score = clamp(score, 1, 100)
 ./vendor/bin/sail artisan migrate
 
 # Відкрити сторінку
-# http://localhost/cryptids
+# http://localhost/
 
 # Перевірити маршрути
 ./vendor/bin/sail artisan route:list --name=cryptids
@@ -490,8 +585,9 @@ credibility_score = clamp(score, 1, 100)
 Очікувані маршрути:
 
 ```text
-GET|HEAD  cryptids  cryptids.index  CryptidController@index
-POST      cryptids  cryptids.store  CryptidController@store
+GET|HEAD  /          cryptids.index       CryptidController@index
+POST      cryptids   cryptids.store       CryptidController@store
+GET|HEAD  home       home                 HomeController
 ```
 
 ---

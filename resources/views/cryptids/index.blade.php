@@ -30,72 +30,38 @@
         @if ($created)
             <section class="rounded-xl border border-emerald-700 bg-emerald-950/40 p-6">
                 <h2 class="text-lg font-semibold text-emerald-300">{{ __('ui.cryptids.created_title') }}</h2>
-                <dl class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div>
-                        <dt class="text-xs uppercase tracking-wide text-stone-500">{{ __('ui.cryptids.name') }}</dt>
-                        <dd class="mt-1 font-medium">{{ $created['name'] }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs uppercase tracking-wide text-stone-500">{{ __('ui.cryptids.location') }}</dt>
-                        <dd class="mt-1 font-medium">{{ $created['location'] }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs uppercase tracking-wide text-stone-500">{{ __('ui.cryptids.danger_level') }}</dt>
-                        <dd class="mt-1 font-medium">{{ $created['danger_level'] }} / 10</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs uppercase tracking-wide text-stone-500">{{ __('ui.cryptids.credibility_score') }}</dt>
-                        <dd class="mt-1 font-medium">{{ $created['credibility_score'] }} / 100</dd>
-                    </div>
-                </dl>
+                <div class="mt-4 flex flex-col gap-5 sm:flex-row">
+                    @if (! empty($created['image_path']))
+                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($created['image_path']) }}"
+                             alt="{{ $created['name'] }}"
+                             class="h-32 w-full rounded-lg object-cover ring-1 ring-emerald-700 sm:w-48">
+                    @endif
+                    <dl class="grid flex-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                            <dt class="text-xs uppercase tracking-wide text-stone-500">{{ __('ui.cryptids.name') }}</dt>
+                            <dd class="mt-1 font-medium">{{ $created['name'] }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs uppercase tracking-wide text-stone-500">{{ __('ui.cryptids.location') }}</dt>
+                            <dd class="mt-1 font-medium">{{ $created['location'] }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs uppercase tracking-wide text-stone-500">{{ __('ui.cryptids.danger_level') }}</dt>
+                            <dd class="mt-1 font-medium">{{ $created['danger_level'] }} / 10</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs uppercase tracking-wide text-stone-500">{{ __('ui.cryptids.credibility_score') }}</dt>
+                            <dd class="mt-1 font-medium">{{ $created['credibility_score'] }} / 100</dd>
+                        </div>
+                    </dl>
+                </div>
             </section>
         @endif
 
         <section class="rounded-xl border border-stone-800 bg-stone-900 p-6">
             <h2 class="text-lg font-semibold text-stone-100">{{ __('ui.cryptids.form_title') }}</h2>
 
-            @if ($errors->any())
-                <div class="mt-4 rounded-lg border border-red-800 bg-red-950/60 px-4 py-3 text-sm text-red-300">
-                    <ul class="list-inside list-disc space-y-1">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-
-            <form method="POST" action="{{ route('cryptids.store') }}" class="mt-5 grid gap-5 sm:grid-cols-2">
-                @csrf
-
-                <div>
-                    <label for="name" class="block text-sm font-medium text-stone-300">{{ __('ui.cryptids.name') }}</label>
-                    <input id="name" name="name" type="text" required maxlength="255" value="{{ old('name') }}"
-                           class="mt-1 w-full rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-900">
-                </div>
-
-                <div>
-                    <label for="location" class="block text-sm font-medium text-stone-300">{{ __('ui.cryptids.location') }}</label>
-                    <input id="location" name="location" type="text" required maxlength="255" value="{{ old('location') }}"
-                           class="mt-1 w-full rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-900">
-                </div>
-
-                <div>
-                    <label for="danger_level" class="block text-sm font-medium text-stone-300">{{ __('ui.cryptids.danger_level') }}</label>
-                    <select id="danger_level" name="danger_level" required
-                            class="mt-1 w-full rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-900">
-                        @for ($level = 1; $level <= 10; $level++)
-                            <option value="{{ $level }}" @selected((int) old('danger_level', 5) === $level)>{{ $level }}</option>
-                        @endfor
-                    </select>
-                    <p class="mt-1 text-xs text-stone-500">{{ __('ui.cryptids.danger_hint') }}</p>
-                </div>
-
-                <div class="flex items-end">
-                    <button type="submit" class="w-full rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-stone-950 transition hover:bg-emerald-500">
-                        {{ __('ui.cryptids.submit') }}
-                    </button>
-                </div>
-            </form>
+            @include('cryptids._form')
         </section>
 
         <section class="rounded-xl border border-stone-800 bg-stone-900 p-6">
@@ -108,16 +74,26 @@
                     <table class="w-full text-left text-sm">
                         <thead class="border-b border-stone-800 text-xs uppercase tracking-wide text-stone-500">
                             <tr>
+                                <th class="px-3 py-2">{{ __('ui.cryptids.image') }}</th>
                                 <th class="px-3 py-2">{{ __('ui.cryptids.name') }}</th>
                                 <th class="px-3 py-2">{{ __('ui.cryptids.location') }}</th>
                                 <th class="px-3 py-2">{{ __('ui.cryptids.danger_level') }}</th>
                                 <th class="px-3 py-2">{{ __('ui.cryptids.credibility_score') }}</th>
                                 <th class="px-3 py-2">{{ __('ui.cryptids.fields.created_at') }}</th>
+                                <th class="px-3 py-2">{{ __('ui.cryptids.actions') }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-stone-800">
                             @foreach ($cryptids as $cryptid)
                                 <tr class="hover:bg-stone-800/50">
+                                    <td class="px-3 py-3">
+                                        @if ($cryptid->imageUrl())
+                                            <img src="{{ $cryptid->imageUrl() }}" alt="{{ $cryptid->name }}"
+                                                 class="h-16 w-24 rounded-lg object-cover ring-1 ring-stone-700">
+                                        @else
+                                            <div class="flex h-16 w-24 items-center justify-center rounded-lg bg-stone-800 text-xs text-stone-500">—</div>
+                                        @endif
+                                    </td>
                                     <td class="px-3 py-3 font-medium text-stone-100">{{ $cryptid->name }}</td>
                                     <td class="px-3 py-3 text-stone-400">{{ $cryptid->location }}</td>
                                     <td class="px-3 py-3">
@@ -130,6 +106,23 @@
                                     </td>
                                     <td class="px-3 py-3 text-stone-300">{{ $cryptid->credibility_score }} / 100</td>
                                     <td class="px-3 py-3 text-stone-500">{{ $cryptid->created_at->translatedFormat('d.m.Y H:i') }}</td>
+                                    <td class="px-3 py-3">
+                                        <div class="flex items-center gap-2">
+                                            <a href="{{ route('cryptids.edit', $cryptid) }}"
+                                               class="rounded border border-stone-700 px-2 py-1 text-xs text-stone-300 transition hover:border-emerald-500 hover:text-emerald-400">
+                                                {{ __('ui.cryptids.edit') }}
+                                            </a>
+                                            <form method="POST" action="{{ route('cryptids.destroy', $cryptid) }}"
+                                                  onsubmit="return confirm(@js(__('ui.cryptids.delete_confirm')))">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                        class="rounded border border-red-900 px-2 py-1 text-xs text-red-300 transition hover:border-red-500 hover:text-red-200">
+                                                    {{ __('ui.cryptids.delete') }}
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>

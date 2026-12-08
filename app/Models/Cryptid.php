@@ -4,8 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['name', 'location', 'danger_level', 'credibility_score'])]
+#[Fillable(['name', 'location', 'image_path', 'danger_level', 'credibility_score'])]
 class Cryptid extends Model
 {
     /**
@@ -17,5 +18,12 @@ class Cryptid extends Model
             'danger_level' => 'integer',
             'credibility_score' => 'integer',
         ];
+    }
+
+    public function imageUrl(): ?string
+    {
+        return $this->image_path
+            ? Storage::disk('public')->url($this->image_path)
+            : null;
     }
 }

@@ -2,6 +2,7 @@
 
 use App\Models\Author;
 use App\Models\Book;
+use App\Models\Cryptid;
 use App\Models\Genre;
 use App\Models\Import;
 use App\Models\Tag;
@@ -42,6 +43,9 @@ test('every named GET route resolves and returns 200 for an admin', function () 
         'user_id' => $admin->id, 'warehouse_id' => $this->warehouse->id, 'original_name' => 'books.csv',
         'path' => 'books.csv', 'status' => 'completed', 'total_rows' => 1, 'errors' => [2 => ['Помилка']],
     ]);
+    $cryptid = Cryptid::create([
+        'name' => 'Бігфут', 'location' => 'Ліси', 'danger_level' => 6, 'credibility_score' => 50,
+    ]);
 
     $params = [
         'books.show' => [$this->book],
@@ -58,6 +62,7 @@ test('every named GET route resolves and returns 200 for an admin', function () 
         'manage.warehouses.stocks.index' => [$this->warehouse],
         'manage.warehouses.movements.index' => [$this->warehouse],
         'manage.warehouses.stocks.edit' => [$this->warehouse, $stock],
+        'cryptids.edit' => [$cryptid],
     ];
     // Guest-only pages redirect logged-in users; the signed verify link is tested in AuthTest.
     $skip = ['login', 'register', 'verification.notice', 'verification.verify'];

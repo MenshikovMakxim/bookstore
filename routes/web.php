@@ -23,8 +23,11 @@ use App\Models\Review;
 use App\Models\Scopes\ApprovedScope;
 use Illuminate\Support\Facades\Route;
 
-// Invokable controller: a single __invoke() action, referenced by class name.
-Route::get('/', HomeController::class)->name('home');
+// Project root: the independent cryptid registry.
+Route::get('/', [CryptidController::class, 'index'])->name('cryptids.index');
+
+// Bookstore home page (kept at /home).
+Route::get('/home', HomeController::class)->name('home');
 
 // Resource controller limited to two actions; scoped() binds {book} by slug
 // instead of id => /books/{book:slug}.
@@ -48,8 +51,11 @@ Route::get('/genres/{genre:slug}', [GenreController::class, 'show'])->name('genr
 // Tag page reuses the catalog view, pre-filtered by the tag.
 Route::get('/tags/{tag:slug}', [TagController::class, 'show'])->name('tags.show');
 
-// Independent cryptid registry module.
-Route::resource('cryptids', CryptidController::class)->only(['index', 'store']);
+// Cryptid registry write routes; the index is the project root above.
+Route::resource('cryptids', CryptidController::class)->only(['store', 'edit', 'update', 'destroy']);
+// Keep the old URL working after moving the registry to the root (GET only:
+// Route::redirect() would also swallow POST /cryptids used by the create form).
+Route::get('/cryptids', fn () => redirect('/'));
 
 // View route (no controller); the page uses the legacy @extends layout for comparison.
 Route::view('/about', 'about')->name('about');
